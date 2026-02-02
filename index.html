@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <meta name="description" content="Werkstätten im Raum Dingolfing mit Notdienst- und Neukunden-Status" />
+  <title>Werkstatt-Hub – dingolf.ing</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root{
+      --blue:#0a3a84;
+      --orange:#0b84f3;
+      --bg:#f8f9fb;
+      --text:#1f2937;
+      --muted:#556070;
+      --card:#ffffff;
+      --line: rgba(16,24,40,.12);
+      --shadow: 0 4px 12px rgba(16,24,40,.08);
+      --r: 16px;
+    }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family:"Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+    a{ color:inherit; }
+    a:hover{ color:var(--blue); }
+    header{
+      background: linear-gradient(135deg, rgba(10,58,132,.92), rgba(10,58,132,.86));
+      color:#fff;
+      padding: 1.35rem 1rem 1.15rem;
+      position: relative;
+      overflow:hidden;
+    }
+    @media (max-width: 640px){ header{ padding: 1.1rem .85rem .95rem; } header h1{ font-size: 1.35rem; } }
+    .wrap{ max-width: 1200px; margin:0 auto; }
+    .badge{ position:absolute; top: 1rem; right: 1rem; width: 72px; height: 72px; opacity: .9; }
+    .topRow{ display:flex; gap: 1rem; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+    .brand{ display:flex; gap: .85rem; align-items:center; flex-wrap:wrap; }
+    .brandMark{ width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 252, 248, 0.92); box-shadow: 0 6px 12px rgba(0,0,0,.12); display:grid; place-items:center; font-weight: 900; color:#1b1b1b; }
+    header h1{ margin:0; font-size: 1.55rem; letter-spacing:.2px; }
+    header p{ margin:.15rem 0 0; color: rgba(255,255,255,.88); max-width: 70ch; }
+    .crumbs{ margin-top: .7rem; display:flex; gap: .5rem; flex-wrap:wrap; align-items:center; color: rgba(255,255,255,.9); font-weight: 650; }
+    .crumbs a{ text-decoration:none; padding: .45rem .7rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.10); }
+    .crumbs a:hover{ background: rgba(255,255,255,.18); color:#fff; }
+    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .container{ max-width: 1200px; margin: 1rem auto 2.1rem; padding: 0 1rem; }
+    .grid{ display:grid; grid-template-columns: 420px 1fr; gap: 1rem; align-items:start; }
+    .grid > main{ position: sticky; top: 1rem; }
+    @media (max-width: 980px){ .grid{ grid-template-columns: 1fr; } .badge{ width: 62px; height: 62px; } .grid > main{ order: -1; position: static; } }
+    .panel{ background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 1rem; }
+    @media (max-width: 640px){ .panel{ padding: .85rem; } }
+    .panel h2{ margin:0 0 .55rem; display:inline-block; padding-bottom: .25rem; border-bottom: 3px solid rgba(255,122,0,.95); color: var(--blue); font-size: 1.12rem; letter-spacing:.1px; }
+    .muted{ color: var(--muted); }
+    .controls{ display:grid; gap: .55rem; margin-top: .75rem; }
+    label{ font-size: .92rem; color: var(--muted); font-weight: 650; }
+    input[type="search"], select{ width:100%; padding: .82rem .95rem; border-radius: 12px; border: 1px solid var(--line); outline: none; font-size: 1rem; background:#fff; }
+    .row2{ display:grid; grid-template-columns: 1fr 1fr; gap:.55rem; }
+    @media (max-width: 520px){ .row2{ grid-template-columns: 1fr; } }
+    .row3{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:.55rem; }
+    @media (max-width: 760px){ .row3{ grid-template-columns: 1fr; } }
+    .btnRow{ display:flex; gap:.55rem; flex-wrap:wrap; margin-top: .7rem; }
+    @media (max-width: 520px){ .btnRow{ gap:.45rem; } .btnRow .btn{ font-size: .88rem; padding: .6rem .75rem; } }
+    .btn{ appearance:none; border: 0; cursor:pointer; padding: .7rem .9rem; border-radius: 12px; font-weight: 800; text-decoration:none; display:inline-flex; gap:.55rem; align-items:center; background: rgba(16,24,40,.05); color: var(--text); border: 1px solid var(--line); }
+    .btn.primary{ background: rgba(255,122,0,.9); color:#1b1b1b; border: 1px solid rgba(0,0,0,.04); }
+    .btn:hover{ background: rgba(16,24,40,.08); }
+    .btn.primary:hover{ filter: brightness(1.02); }
+    .list{ margin-top: .85rem; display:grid; gap:.6rem; }
+    .item{ border: 1px solid var(--line); border-radius: 14px; padding: .85rem .85rem; background: #fff; display:grid; gap:.45rem; box-shadow: 0 2px 6px rgba(16,24,40,.05); }
+    .itemTop{ display:flex; justify-content:space-between; gap: .75rem; align-items:flex-start; }
+    .item b{ font-size: 1.02rem; }
+    .item small{ color: var(--muted); display:block; }
+    .tag{ display:inline-flex; align-items:center; gap:.45rem; font-weight: 800; font-size: .84rem; color: rgba(16,24,40,.78); padding: .28rem .55rem; border-radius: 999px; border: 1px solid var(--line); background: rgba(16,24,40,.03); white-space:nowrap; }
+    .dot{ width:10px; height:10px; border-radius:99px; background: var(--orange); }
+    .dot.blue{ background: #4aa3ff; }
+    .dot.green{ background: #2ecc71; }
+    .dot.dark{ background: #0a3a84; }
+    .dot.purple{ background: #9b59b6; }
+    .itemActions{ display:flex; gap:.45rem; flex-wrap:wrap; }
+    .itemActions a, .itemActions button{ padding: .5rem .7rem; border-radius: 12px; font-weight: 800; font-size: .92rem; }
+    #map{ width: 100%; height: calc(100vh - 240px); min-height: 480px; max-height: 720px; border-radius: var(--r); border: 1px solid var(--line); overflow:hidden; box-shadow: 0 3px 10px rgba(16,24,40,.08); background:#fff; }
+    @media (max-width: 980px){ #map{ height: 380px; min-height: 380px; max-height: 380px; } }
+    .sectionGrid{ display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 980px){ .sectionGrid{ grid-template-columns: 1fr; } }
+    .notice{ border-left:4px solid rgba(255,122,0,.9); background: rgba(255,122,0,.08); padding:.85rem .95rem; border-radius:12px; margin-bottom:.6rem; }
+    .event{ border:1px solid var(--line); border-radius:12px; padding:.85rem; background:#fff; box-shadow: var(--shadow); }
+    .metaRow{ display:flex; gap:.45rem; flex-wrap:wrap; color: var(--muted); font-size:.92rem; }
+    footer{ max-width: 1200px; margin: 1.2rem auto 2.1rem; padding: 0 1rem; color:#6b7280; font-size: .9rem; text-align:center; }
+    .fine{ font-size: .86rem; color: #6b7280; }
+    .warn{ color:#b91c1c; font-weight:700; }
+    .skip-link{ position:absolute; left:-9999px; top:0; background:#0a3a84; color:#fff; padding:.7rem 1rem; border-radius:0 0 8px 0; font-weight:700; text-decoration:none; z-index:9999; }
+    .skip-link:focus{ left:0; }
+    *:focus-visible{ outline:3px solid rgba(255,122,0,.8); outline-offset:2px; border-radius:4px; }
+    .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border-width:0; }
+  </style>
+</head>
+<body>
+
+<a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
+
+<header role="banner">
+  <div class="wrap">
+    <img src="https://pepes-pizzeria.dingolf.ing/images/badge.png" alt="dingolf.ing Badge" class="badge" onerror="this.style.display='none'" />
+    <div class="topRow">
+      <div class="brand">
+        <div class="brandMark" aria-hidden="true">🚗</div>
+        <div>
+          <h1>Werkstatt-Hub</h1>
+          <p>Kfz, NFZ und Spezialisten in Dingolfing</p>
+        </div>
+      </div>
+      <div class="crumbs" aria-label="Navigation">
+        <a href="https://dingolf.ing">← dingolf.ing</a>
+        <a class="mono" href="#">werkstatt.dingolf.ing</a>
+      </div>
+    </div>
+    
+  </div>
+</header>
+
+<div class="container" id="main-content">
+  <div aria-live="polite" aria-atomic="false" class="sr-only" id="results-announcement"></div>
+  <div class="sectionGrid">
+    <section class="panel" aria-labelledby="heading-notices">
+      <h2 id="heading-notices">Aktuell</h2>
+      <div id="notices" role="region" aria-live="polite"></div>
+      <p class="fine">Hinweise laufen automatisch ab, wenn das Enddatum erreicht ist.</p>
+    </section>
+    <section class="panel" aria-labelledby="heading-events">
+      <h2 id="heading-events">Termine & ICS</h2>
+      <div id="events" role="region"></div>
+      <div class="btnRow" style="margin-top:.75rem">
+        <button class="btn primary" id="dlIcs" type="button" aria-label="Termine als ICS-Datei exportieren">ICS exportieren</button>
+      </div>
+      <p class="fine">Termine können als ICS exportiert werden (statisch generiert).</p>
+    </section>
+  </div>
+
+  <div class="grid" style="margin-top:1rem">
+    <aside class="panel" aria-labelledby="heading-search">
+      <h2 id="heading-search">Finden</h2>
+      <p class="muted" style="margin:0">Suche nach Ort/Name. Filtere nach Gemeinde, Kategorie, Tags oder Verfügbarkeit.</p>
+      <form class="controls" role="search" aria-label="Einträge suchen und filtern" onsubmit="return false">
+        <div>
+          <label for="q">Suche</label>
+          <input id="q" type="search" placeholder="z. B. Dingolfing, Notdienst, E-Mobil…" autocomplete="off" />
+        </div>
+        <div class="row3">
+          <div>
+            <label for="gemeinde">Gemeinde</label>
+            <select id="gemeinde"><option value="">Alle</option></select>
+          </div>
+          <div>
+            <label for="typ">Kategorie</label>
+            <select id="typ"><option value="">Alle</option></select>
+          </div>
+          <div>
+            <label for="tag">Tag</label>
+            <select id="tag"><option value="">Alle</option></select>
+          </div>
+        </div>
+        <fieldset style="border:0;padding:0;margin:0;display:grid;gap:.55rem;" class="row3">
+          <legend class="sr-only">Verfügbarkeitsfilter</legend>
+          <label><input type="checkbox" id="onlyNew" aria-describedby="hint-new" /> Nimmt Neukunden an</label>
+          <label><input type="checkbox" id="onlyNotdienst" aria-describedby="hint-notdienst" /> Notdienst verfügbar</label>
+          <label><input type="checkbox" id="onlyVerified" aria-describedby="hint-verified" /> Aktuell gepflegt (Selbstauskunft)</label>
+        </fieldset>
+        <div class="btnRow">
+          <button class="btn" type="reset" id="reset" aria-label="Alle Filter zurücksetzen">Zurücksetzen</button>
+          <button class="btn primary" type="button" id="exportJson" aria-label="Gefilterte Einträge als JSON herunterladen">JSON exportieren</button>
+          <button class="btn" type="button" id="exportCsv" aria-label="Gefilterte Einträge als CSV herunterladen">CSV exportieren</button>
+        </div>
+      </form>
+      <div class="list" id="list" role="region" aria-live="polite" aria-label="Suchergebnisse"></div>
+      <p class="fine" style="margin-top:.9rem">MVP-Daten. Bitte mit echten Angaben befüllen und Koordinaten verifizieren.</p>
+    </aside>
+
+    <main aria-labelledby="heading-map">
+      <h2 id="heading-map" class="sr-only">Interaktive Karte</h2>
+      <div id="map" role="application" aria-label="Interaktive Karte mit Einträgen – Nutzen Sie die Suche links für Keyboard-Navigation"></div>
+    </main>
+  </div>
+
+  <div class="sectionGrid" style="margin-top:1rem">
+    <section class="panel" aria-labelledby="heading-downloads">
+      <h2 id="heading-downloads">Downloads & Formulare</h2>
+      <div class="list" id="downloads"></div>
+    </section>
+    <section class="panel" aria-labelledby="heading-contact">
+      <h2 id="heading-contact">Kontakt / Korrektur</h2>
+      <p class="lead">Mailvorlagen für neue Einträge oder Korrekturen.</p>
+      <div class="btnRow">
+        <a class="btn primary" id="mailNew" href="#" aria-label="E-Mail senden um neuen Eintrag zu melden">Neuen Eintrag melden</a>
+        <a class="btn" id="mailFix" href="#" aria-label="E-Mail senden um Korrektur anzufordern">Korrektur senden</a>
+      </div>
+      <p class="fine" style="margin-top:.6rem">Markenrechte respektieren; keine Tracker, keine externen Fonts.</p>
+    </section>
+  </div>
+</div>
+
+<footer role="contentinfo">
+  <p>Subdomain im Projekt <b>dingolf.ing</b> · <a href="https://dingolf.ing">Startseite</a></p>
+  <p class="fine">© <span id="year"></span> dingolf.ing – Landkreis Dingolfing-Landau</p>
+  <p class="fine">Kartendaten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-Mitwirkende</a>, verfügbar unter <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a></p>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  const entries = [{"name":"Autohaus Süd","gemeinde":"Dingolfing","typ":"Kfz","tags":["Reifen","Diagnose"],"newCustomers":true,"notdienst":false,"verified":true,"href":"https://autohaus-sued.example","short":"autohaus-sued.dingolf.ing","coords":[48.63,12.49],"route":"Zufahrt über Industriestraße"},{"name":"NFZ Servicepark","gemeinde":"Pilsting","typ":"NFZ","tags":["24/7","Diagnose"],"newCustomers":false,"notdienst":true,"verified":true,"href":"https://nfz-service.example","short":"nfz-service.dingolf.ing","coords":[48.66,12.7],"route":"LKW-Spur 3, bitte anmelden"},{"name":"Karosserie Landau","gemeinde":"Landau a.d. Isar","typ":"Karosserie","tags":["Glas"],"newCustomers":true,"notdienst":false,"verified":false,"href":"https://karosserie-landau.example","short":"karosserie-landau","coords":[48.67,12.69],"route":"Hofeinfahrt gegenüber Bahnhof"},{"name":"Diagnose Express","gemeinde":"Loiching","typ":"Diagnose","tags":["E-Mobilität","HV"],"newCustomers":true,"notdienst":true,"verified":false,"href":"https://diagnose-express.example","short":"diag-express","coords":[48.57,12.45],"route":"Mobiler Dienst, Region Dingolfing"}];
+  const notices = [{"title":"Wintercheck Aktion","text":"10% auf Reifenservice bis 31.03.","until":"2026-03-31"}];
+  const events = [{"summary":"E-Mobilität-Schulung","start":"2026-02-28T18:00:00","end":"2026-02-28T20:00:00","location":"Dingolfing","url":"https://werkstatt.dingolf.ing"}];
+  const downloads = [{"title":"Preisblatt PDF","url":"#"}];
+  const filters = {"types":["Kfz","NFZ","Karosserie","Diagnose"],"tags":["E-Mobilität","HV","24/7","Reifen","Glas"]};
+  const HOST = "werkstatt.dingolf.ing";
+  const contact = "kontakt@werkstatt.dingolf.ing";
+  
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  const noticesEl = document.getElementById('notices');
+  const eventsEl = document.getElementById('events');
+  const listEl = document.getElementById('list');
+  const downloadsEl = document.getElementById('downloads');
+  const qEl = document.getElementById('q');
+  const typSel = document.getElementById('typ');
+  const tagSel = document.getElementById('tag');
+  const gemeindeSel = document.getElementById('gemeinde');
+  const onlyNew = document.getElementById('onlyNew');
+  const onlyNotdienst = document.getElementById('onlyNotdienst');
+  const onlyVerified = document.getElementById('onlyVerified');
+  const resetBtn = document.getElementById('reset');
+
+  
+  document.getElementById('mailNew').href = `mailto:${contact}?subject=Neuer%20Eintrag%20${encodeURIComponent(HOST)}&body=Bitte%20folgenden%20Eintrag%20anlegen%3A%0AName%3A%0AGemeinde%3A%0ATyp%3A%0ATags%3A%0ALink%3A%0AKontakt%3A%0APosition%20(Lat%2CLng)%3A%0ANeukunden%3A%0ANotdienst%3A%0ABemerkung%3A`;
+  document.getElementById('mailFix').href = `mailto:${contact}?subject=Korrektur%20${encodeURIComponent(HOST)}&body=Bitte%20folgenden%20Eintrag%20korrigieren%3A%0AName%3A%0AWas%20%C3%A4ndern%3A%0ABemerkung%3A`;
+
+  function renderNotices(){
+    const today = new Date();
+    const active = notices.filter(n => !n.until || new Date(n.until) >= today);
+    if (!active.length){ noticesEl.innerHTML = '<div class="fine">Keine aktuellen Hinweise.</div>'; return; }
+    noticesEl.innerHTML = '';
+    active.forEach(n => {
+      const div = document.createElement('div');
+      div.className = 'notice';
+      div.innerHTML = `<b>${escapeHtml(n.title||'Hinweis')}</b><br/><span>${escapeHtml(n.text||'')}</span>${n.until ? '<br/><small class="fine">Gültig bis: '+escapeHtml(n.until)+'</small>' : ''}`;
+      noticesEl.appendChild(div);
+    });
+  }
+
+  function renderEvents(){
+    eventsEl.innerHTML = '';
+    if (!events.length){ eventsEl.innerHTML = '<div class="fine">Keine Termine.</div>'; return; }
+    events.forEach(ev => {
+      const div = document.createElement('div');
+      div.className = 'event';
+      div.innerHTML = `
+        <b>${escapeHtml(ev.summary||'Termin')}</b>
+        <div class="metaRow">
+          ${ev.start ? '<span>Start: '+escapeHtml(ev.start)+'</span>' : ''}
+          ${ev.end ? '<span>Ende: '+escapeHtml(ev.end)+'</span>' : ''}
+          ${ev.location ? '<span>Ort: '+escapeHtml(ev.location)+'</span>' : ''}
+        </div>
+        ${ev.url ? '<div class="metaRow"><a class="btn" style="padding:.45rem .7rem" href="'+escapeAttr(ev.url)+'" target="_blank" rel="noopener">Details</a></div>' : ''}`;
+      eventsEl.appendChild(div);
+    });
+  }
+
+  function buildIcs(){
+    function fmt(dt){ return dt.replace(/[-:]/g,'').replace('T','T') + 'Z'; }
+    const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//dingolf.ing//hub//DE'];
+    events.forEach((ev,i) => {
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:'+HOST+'-'+i+'@dingolf.ing');
+      lines.push('DTSTAMP:'+fmt(new Date().toISOString()));
+      if (ev.start) lines.push('DTSTART:'+fmt(ev.start));
+      if (ev.end) lines.push('DTEND:'+fmt(ev.end));
+      if (ev.summary) lines.push('SUMMARY:'+ev.summary);
+      if (ev.location) lines.push('LOCATION:'+ev.location);
+      if (ev.url) lines.push('URL:'+ev.url);
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n');
+  }
+
+  document.getElementById('dlIcs').addEventListener('click', () => {
+    const blob = new Blob([buildIcs()], { type:'text/calendar' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = HOST + '.ics';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  
+  const map = L.map('map', { scrollWheelZoom: false }).setView([ 48.65 ,  12.5 ],  11 );
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  const markerLayer = L.layerGroup().addTo(map);
+  const markerByKey = new Map();
+
+  function iconColorForType(typ){
+    if (typ === 'Werkstatt') return '#4aa3ff';
+    if (typ === 'Feuerwehr') return '#ff7a00';
+    if (typ === 'Notdienst') return '#2ecc71';
+    return '#0a3a84';
+  }
+  function makeCircle(coords, typ){
+    return L.circleMarker(coords, { radius: 8, weight: 2, color: '#0a3a84', fillColor: iconColorForType(typ), fillOpacity: 0.55 });
+  }
+  function keyOf(e){ return (e.short || e.name || '').toLowerCase(); }
+
+  function refreshMarkers(list){
+    markerLayer.clearLayers();
+    markerByKey.clear();
+    for (const e of list){
+      if (!e.coords) continue;
+      const m = makeCircle(e.coords, e.typ).addTo(markerLayer);
+      m.bindPopup(`<b>${escapeHtml(e.name)}</b><br/><small>${escapeHtml(e.gemeinde||'')} · ${escapeHtml(e.typ||'')}</small>${e.short ? '<br/><a href="'+escapeAttr(e.href||'#')+'" target="_blank" rel="noopener">'+escapeHtml(e.short)+'</a>' : ''}`);
+      markerByKey.set(keyOf(e), m);
+    }
+    if (list.length){
+      const coords = list.filter(x => x.coords).map(x => x.coords);
+      if (coords.length >= 2){ map.fitBounds(coords, { padding: [24, 24] }); }
+    }
+  }
+
+  
+  const uniqueGemeinden = Array.from(new Set(entries.map(e => e.gemeinde).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'de'));
+  uniqueGemeinden.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; gemeindeSel.appendChild(o); });
+
+  const typeOptions = filters?.types || Array.from(new Set(entries.map(e => e.typ).filter(Boolean)));
+  typeOptions.sort((a,b)=>a.localeCompare(b,'de')).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; typSel.appendChild(o); });
+
+  const tagOptions = filters?.tags || Array.from(new Set(entries.flatMap(e => e.tags||[]))).filter(Boolean);
+  tagOptions.sort((a,b)=>a.localeCompare(b,'de')).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; tagSel.appendChild(o); });
+
+  function render(list){
+    listEl.innerHTML = '';
+    if (!list.length){
+      listEl.innerHTML = '<div class="item"><div><b>Keine Treffer</b><small>Andere Suche/Filter probieren oder Betrieb melden.</small></div></div>';
+      refreshMarkers([]);
+      return;
+    }
+    for (const e of list){
+      const row = document.createElement('div');
+      row.className = 'item';
+      let dotClass = 'dot';
+      if (e.typ === 'Werkstatt') dotClass = 'dot blue';
+      if (e.typ === 'Feuerwehr') dotClass = 'dot';
+      if (e.tags?.includes('24/7') || e.notdienst) dotClass = 'dot green';
+      if (e.tags?.includes('Glasfaser')) dotClass = 'dot purple';
+      row.innerHTML = `
+        <div class="itemTop">
+          <div>
+            <b>${escapeHtml(e.name)}</b>
+            <small>${escapeHtml(e.gemeinde || '')} · ${escapeHtml(e.typ || '')}${e.tags?.length ? ' · '+escapeHtml(e.tags.join(', ')) : ''}</small>
+            ${e.route ? '<small>Route: '+escapeHtml(e.route)+'</small>' : ''}
+          </div>
+          <span class="tag"><span class="${dotClass}"></span>${escapeHtml(e.typ || 'Eintrag')}</span>
+        </div>
+        <div class="itemActions">
+          ${e.href ? '<a class="btn" href="'+escapeAttr(e.href)+'" target="_blank" rel="noopener">Öffnen</a>' : ''}
+          ${e.short ? '<button class="btn" type="button" data-copy="'+escapeAttr(e.short)+'">URL kopieren</button>' : ''}
+          <button class="btn" type="button" data-zoom="${escapeAttr(keyOf(e))}">Auf Karte</button>
+          ${e.email ? '<a class="btn" href="mailto:'+escapeAttr(e.email)+'?subject=Anfrage" target="_blank" rel="noopener">Kontakt</a>' : '<a class="btn" href="mailto:'+contact+'?subject=Kontakt%20'+encodeURIComponent(e.name || '')+'" target="_blank" rel="noopener">Kontakt</a>'}
+        </div>`;
+
+      row.querySelectorAll('[data-copy]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const val = btn.getAttribute('data-copy');
+          try {
+            await navigator.clipboard.writeText(val.startsWith('http') ? val : 'https://' + val);
+            const old = btn.textContent;
+            btn.textContent = 'Kopiert ✓';
+            setTimeout(() => (btn.textContent = old), 1200);
+          } catch {
+            alert('Kopieren nicht möglich. Bitte manuell: ' + val);
+          }
+        });
+      });
+
+      row.querySelectorAll('[data-zoom]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-zoom');
+          const m = markerByKey.get(k);
+          const found = entries.find(x => keyOf(x) === k);
+          if (found?.coords){ map.setView(found.coords, 13, { animate: true }); }
+          if (m) m.openPopup();
+        });
+      });
+
+      row.addEventListener('mouseenter', () => { if (e.coords) map.panTo(e.coords, { animate: true, duration: 0.35 }); });
+      listEl.appendChild(row);
+    }
+    refreshMarkers(list);
+  }
+
+  function applyFilters(){
+    const q = (qEl.value || '').trim().toLowerCase();
+    const g = gemeindeSel.value;
+    const t = typSel.value;
+    const tg = tagSel.value;
+    const filtered = entries.filter(e => {
+      if (g && e.gemeinde !== g) return false;
+      if (t && e.typ !== t && !(t === 'Notdienst' && e.notdienst)) return false;
+      if (tg && !(e.tags || []).includes(tg)) return false;
+      if (onlyNew.checked && !e.newCustomers) return false;
+      if (onlyNotdienst.checked && !e.notdienst) return false;
+      if (onlyVerified.checked && !e.verified) return false;
+      if (!q) return true;
+      const hay = `${e.name||''} ${e.gemeinde||''} ${e.typ||''} ${(e.tags||[]).join(' ')} ${e.short||''} ${e.route||''}`.toLowerCase();
+      return q.split(' ').filter(Boolean).every(p => hay.includes(p));
+    });
+    render(filtered);
+    const announce = document.getElementById('results-announcement');
+    if (announce) announce.textContent = `${filtered.length} ${filtered.length === 1 ? 'Eintrag' : 'Einträge'} gefunden`;
+  }
+
+  resetBtn.addEventListener('click', () => {
+    qEl.value=''; gemeindeSel.value=''; typSel.value=''; tagSel.value='';
+    onlyNew.checked=false; onlyNotdienst.checked=false; onlyVerified.checked=false;
+    applyFilters();
+  });
+  qEl.addEventListener('input', applyFilters);
+  typSel.addEventListener('change', applyFilters);
+  tagSel.addEventListener('change', applyFilters);
+  gemeindeSel.addEventListener('change', applyFilters);
+  onlyNew.addEventListener('change', applyFilters);
+  onlyNotdienst.addEventListener('change', applyFilters);
+  onlyVerified.addEventListener('change', applyFilters);
+
+  function escapeCsv(val){ return '"' + String(val).replace(/"/g,'""') + '"'; }
+  function exportJson(){
+    const blob = new Blob([JSON.stringify(entries, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = HOST + '.json'; a.click(); URL.revokeObjectURL(url);
+  }
+  function exportCsv(){
+    const header = ['name','gemeinde','typ','tags','newCustomers','notdienst','verified','href','short','lat','lng','route'];
+    const rows = entries.map(e => [
+      e.name, e.gemeinde, e.typ, (e.tags||[]).join('|'), e.newCustomers, e.notdienst, e.verified, e.href, e.short, e.coords?.[0] || '', e.coords?.[1] || '', e.route || ''
+    ].map(escapeCsv).join(','));
+    const csv = [header.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type:'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = HOST + '.csv'; a.click(); URL.revokeObjectURL(url);
+  }
+  document.getElementById('exportJson').addEventListener('click', exportJson);
+  document.getElementById('exportCsv').addEventListener('click', exportCsv);
+
+  function renderDownloads(){
+    if (!downloads.length){ downloadsEl.innerHTML = '<div class="fine">Keine Downloads hinterlegt.</div>'; return; }
+    downloadsEl.innerHTML = '';
+    downloads.forEach(d => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <div>
+          <b>${escapeHtml(d.title||'Download')}</b>
+          ${d.note ? '<small>'+escapeHtml(d.note)+'</small>' : ''}
+        </div>
+        <div class="itemActions">
+          ${d.url ? '<a class="btn" href="'+escapeAttr(d.url)+'" target="_blank" rel="noopener">Download</a>' : ''}
+        </div>`;
+      downloadsEl.appendChild(div);
+    });
+  }
+
+  renderNotices();
+  renderEvents();
+  renderDownloads();
+  refreshMarkers(entries);
+  applyFilters();
+
+  function escapeHtml(s){
+    return String(s)
+      .replaceAll('&','&amp;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;')
+      .replaceAll('"','&quot;')
+      .replaceAll("'",'&#039;');
+  }
+  function escapeAttr(s){
+    return String(s)
+      .replaceAll('"','&quot;')
+      .replaceAll("'",'&#039;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;');
+  }
+</script>
+
+</body>
+</html>
